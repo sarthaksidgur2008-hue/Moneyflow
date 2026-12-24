@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RupeeFlow — Cash & Bank Expense Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-16">
+  <!-- Header -->
+  <header class="bg-indigo-600 text-white shadow-sm sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">RupeeFlow</h1>
+        <p class="text-xs text-indigo-100">Cash &amp; Bank Expense Tracker</p>
+      </div>
+      <button onclick="openBalanceModal()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
+        Opening Balances
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-5 space-y-5">
+    <!-- Summary Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div class="col-span-2 sm:col-span-1 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Total Balance</p>
+        <p id="totalBalance" class="text-2xl font-bold text-slate-900 mt-1">₹0.00</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-emerald-600 uppercase">Cash Balance</p>
+        <p id="cashBalance" class="text-xl font-bold text-emerald-700 mt-1">₹0.00</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-blue-600 uppercase">Bank Balance</p>
+        <p id="bankBalance" class="text-xl font-bold text-blue-700 mt-1">₹0.00</p>
+      </div>
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500">Total Income</p>
+        <p id="totalIncome" class="text-lg font-bold text-emerald-600 mt-0.5">₹0.00</p>
+      </div>
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 col-span-1 sm:col-span-2">
+        <p class="text-xs font-medium text-slate-500">Total Expenses</p>
+        <p id="totalExpenses" class="text-lg font-bold text-rose-600 mt-0.5">₹0.00</p>
+      </div>
+    </section>
+
+    <!-- Add Transaction Form -->
+    <section class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200">
+      <h2 class="text-base font-bold mb-3">Add Transaction</h2>
+      <div class="grid grid-cols-3 gap-2 mb-4 bg-slate-100 p-1 rounded-lg">
+        <button type="button" onclick="setTxType('expense')" id="tab-expense" class="py-2 text-sm font-semibold rounded-md bg-white text-rose-600 shadow-sm">Expense</button>
+        <button type="button" onclick="setTxType('income')" id="tab-income" class="py-2 text-sm font-semibold rounded-md text-slate-600">Income</button>
+        <button type="button" onclick="setTxType('transfer')" id="tab-transfer" class="py-2 text-sm font-semibold rounded-md text-slate-600">Transfer</button>
+      </div>
+
+      <form id="txForm" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Amount (₹)</label>
+            <input type="number" step="0.01" min="0.01" id="txAmount" required placeholder="e.g. 250" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Date</label>
+            <input type="date" id="txDate" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div id="accountRow" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="accountLabel" class="block text-xs font-medium text-slate-600 mb-1">Account</label>
+            <select id="txAccount" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="cash">Cash</option>
+              <option value="bank">Bank Account</option>
+            </select>
+          </div>
+          <div id="categoryWrap">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
+            <select id="txCategory" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <div id="toAccountWrap" class="hidden">
+            <label class="block text-xs font-medium text-slate-600 mb-1">To Account</label>
+            <select id="txToAccount" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="bank">Bank Account</option>
+              <option value="cash">Cash</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Note (optional)</label>
+          <input type="text" id="txNote" placeholder="e.g. Groceries, Salary, ATM withdrawal" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <button type="submit" id="submitBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition">
+          Save Transaction
+        </button>
+      </form>
+    </section>
+
+    <!-- Visual Breakdown -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div>
+          <h2 class="text-base font-bold mb-1">Cash vs. Bank Spending</h2>
+          <p class="text-xs text-slate-500 mb-4">Share of total expenses paid from each account</p>
+          <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden flex">
+            <div id="cashSpendBar" class="bg-emerald-500 h-full transition-all" style="width: 50%"></div>
+            <div id="bankSpendBar" class="bg-blue-500 h-full transition-all" style="width: 50%"></div>
+          </div>
+          <div class="flex justify-between text-xs font-medium mt-2">
+            <span class="text-emerald-700">Cash: <span id="cashSpendText">₹0 (0%)</span></span>
+            <span class="text-blue-700">Bank: <span id="bankSpendText">₹0 (0%)</span></span>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500">
+          Saved locally in this browser (<code class="bg-slate-100 px-1 rounded">localStorage</code>).
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-base font-bold mb-2">Expenses by Category</h2>
+        <div class="relative h-52 flex items-center justify-center">
+          <canvas id="categoryChart"></canvas>
+          <p id="noChartData" class="text-xs text-slate-400 absolute">No expenses recorded yet</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Transaction History -->
+    <section class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <h2 class="text-base font-bold">Transaction History</h2>
+        <div class="flex flex-wrap gap-2">
+          <input type="text" id="searchInput" placeholder="Search note/category..." class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg flex-1 sm:w-44 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <select id="filterAccount" class="px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">
+            <option value="all">All Accounts</option>
+            <option value="cash">Cash</option>
+            <option value="bank">Bank</option>
+          </select>
+          <select id="filterType" class="px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">
+            <option value="all">All Types</option>
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+            <option value="transfer">Transfer</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="txList" class="divide-y divide-slate-100"></div>
+      <p id="emptyList" class="text-center text-sm text-slate-400 py-8 hidden">No transactions match your filters.</p>
+    </section>
+  </main>
+
+  <!-- Opening Balances Modal -->
+  <div id="balanceModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl">
+      <h3 class="text-lg font-bold mb-1">Opening Balances</h3>
+      <p class="text-xs text-slate-500 mb-4">Set your starting Cash and Bank Account money.</p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Opening Cash (₹)</label>
+          <input type="number" step="0.01" id="openCashInput" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Opening Bank Account (₹)</label>
+          <input type="number" step="0.01" id="openBankInput" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-5">
+        <button onclick="closeBalanceModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+        <button onclick="saveOpeningBalances()" class="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'rupeeflow_ledger_v1';
+    const EXPENSE_CATEGORIES = ['Food & Dining', 'Groceries', 'Transport', 'Bills & Utilities', 'Shopping', 'Health', 'Entertainment', 'Other'];
+    const INCOME_CATEGORIES = ['Salary', 'Business', 'Freelance', 'Gift', 'Refund', 'Other'];
+
+    let state = {
+      openingCash: 0,
+      openingBank: 0,
+      transactions: []
+    };
+
+    let currentType = 'expense';
+    let chartInstance = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            openingCash: Number(parsed.openingCash) || 0,
+            openingBank: Number(parsed.openingBank) || 0,
+            transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+          };
+        }
+      } catch (e) {
+        console.error('Could not load data:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        alert('Could not save to browser storage. Please check storage permissions.');
+      }
+    }
+
+    function formatINR(num) {
+      return '₹' + Number(num || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function setTxType(type) {
+      currentType = type;
+      ['expense', 'income', 'transfer'].forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        if (t === type) {
+          btn.className = 'py-2 text-sm font-semibold rounded-md bg-white shadow-sm ' +
+            (t === 'expense' ? 'text-rose-600' : t === 'income' ? 'text-emerald-600' : 'text-indigo-600');
+        } else {
+          btn.className = 'py-2 text-sm font-semibold rounded-md text-slate-600';
+        }
+      });
+
+      const catWrap = document.getElementById('categoryWrap');
+      const toWrap = document.getElementById('toAccountWrap');
+      const accLabel = document.getElementById('accountLabel');
+
+      if (type === 'transfer') {
+        accLabel.textContent = 'From Account';
+        catWrap.classList.add('hidden');
+        toWrap.classList.remove('hidden');
+        syncToAccount();
+      } else {
+        accLabel.textContent = 'Account';
+        catWrap.classList.remove('hidden');
+        toWrap.classList.add('hidden');
+        const sel = document.getElementById('txCategory');
+        const list = type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+        sel.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+      }
+    }
+
+    function syncToAccount() {
+      if (currentType === 'transfer') {
+        const from = document.getElementById('txAccount').value;
+        document.getElementById('txToAccount').value = from === 'cash' ? 'bank' : 'cash';
+      }
+    }
+
+    document.getElementById('txAccount').addEventListener('change', syncToAccount);
+
+    document.getElementById('txForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById('txAmount').value);
+      const date = document.getElementById('txDate').value;
+      const account = document.getElementById('txAccount').value;
+      const toAccount = document.getElementById('txToAccount').value;
+      const category = currentType === 'transfer' ? 'Transfer' : document.getElementById('txCategory').value;
+      const note = document.getElementById('txNote').value.trim();
+
+      if (!amount || amount <= 0) return;
+      if (currentType === 'transfer' && account === toAccount) {
+        alert('Choose two different accounts for a transfer.');
+        return;
+      }
+
+      state.transactions.unshift({
+        id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+        type: currentType,
+        amount,
+        date,
+        account,
+        toAccount: currentType === 'transfer' ? toAccount : null,
+        category,
+        note
+      });
+
+      saveState();
+      render();
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txNote').value = '';
+    });
+
+    function deleteTx(id) {
+      if (!confirm('Delete this transaction?')) return;
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+      render();
+    }
+
+    function openBalanceModal() {
+      document.getElementById('openCashInput').value = state.openingCash;
+      document.getElementById('openBankInput').value = state.openingBank;
+      const modal = document.getElementById('balanceModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBalanceModal() {
+      const modal = document.getElementById('balanceModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveOpeningBalances() {
+      state.openingCash = parseFloat(document.getElementById('openCashInput').value) || 0;
+      state.openingBank = parseFloat(document.getElementById('openBankInput').value) || 0;
+      saveState();
+      closeBalanceModal();
+      render();
+    }
+
+    function render() {
+      let cashBal = state.openingCash;
+      let bankBal = state.openingBank;
+      let totalInc = 0;
+      let totalExp = 0;
+      let cashExp = 0;
+      let bankExp = 0;
+      const catTotals = {};
+
+      state.transactions.forEach(t => {
+        if (t.type === 'income') {
+          totalInc += t.amount;
+          if (t.account === 'cash') cashBal += t.amount;
+          else bankBal += t.amount;
+        } else if (t.type === 'expense') {
+          totalExp += t.amount;
+          if (t.account === 'cash') {
+            cashBal -= t.amount;
+            cashExp += t.amount;
+          } else {
+            bankBal -= t.amount;
+            bankExp += t.amount;
+          }
+          catTotals[t.category] = (catTotals[t.category] || 0) + t.amount;
+        } else if (t.type === 'transfer') {
+          if (t.account === 'cash' && t.toAccount === 'bank') {
+            cashBal -= t.amount;
+            bankBal += t.amount;
+          } else if (t.account === 'bank' && t.toAccount === 'cash') {
+            bankBal -= t.amount;
+            cashBal += t.amount;
+          }
+        }
+      });
+
+      document.getElementById('cashBalance').textContent = formatINR(cashBal);
+      document.getElementById('bankBalance').textContent = formatINR(bankBal);
+      document.getElementById('totalBalance').textContent = formatINR(cashBal + bankBal);
+      document.getElementById('totalIncome').textContent = formatINR(totalInc);
+      document.getElementById('totalExpenses').textContent = formatINR(totalExp);
+
+      const cashPct = totalExp > 0 ? Math.round((cashExp / totalExp) * 100) : 50;
+      const bankPct = totalExp > 0 ? 100 - cashPct : 50;
+      document.getElementById('cashSpendBar').style.width = cashPct + '%';
+      document.getElementById('bankSpendBar').style.width = bankPct + '%';
+      document.getElementById('cashSpendText').textContent = `${formatINR(cashExp)} (${totalExp > 0 ? cashPct : 0}%)`;
+      document.getElementById('bankSpendText').textContent = `${formatINR(bankExp)} (${totalExp > 0 ? bankPct : 0}%)`;
+
+      renderChart(catTotals);
+      renderList();
+    }
+
+    function renderChart(catTotals) {
+      const labels = Object.keys(catTotals);
+      const values = Object.values(catTotals);
+      const noData = document.getElementById('noChartData');
+
+      if (labels.length === 0) {
+        noData.classList.remove('hidden');
+        if (chartInstance) {
+          chartInstance.destroy();
+          chartInstance = null;
+        }
+        return;
+      }
+
+      noData.classList.add('hidden');
+      const ctx = document.getElementById('categoryChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#8b5cf6', '#ec4899', '#64748b']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderList() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const fAcc = document.getElementById('filterAccount').value;
+      const fType = document.getElementById('filterType').value;
+
+      const filtered = state.transactions.filter(t => {
+        if (fType !== 'all' && t.type !== fType) return false;
+        if (fAcc !== 'all') {
+          if (t.type === 'transfer') {
+            if (t.account !== fAcc && t.toAccount !== fAcc) return false;
+          } else if (t.account !== fAcc) return false;
+        }
+        if (q) {
+          const text = `${t.category} ${t.note || ''}`.toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById('txList');
+      const emptyEl = document.getElementById('emptyList');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      listEl.innerHTML = filtered.map(t => {
+        const isExp = t.type === 'expense';
+        const isInc = t.type === 'income';
+        const amountClass = isExp ? 'text-rose-600' : isInc ? 'text-emerald-600' : 'text-indigo-600';
+        const sign = isExp ? '-' : isInc ? '+' : '';
+        const accText = t.type === 'transfer'
+          ? `${t.account === 'cash' ? 'Cash' : 'Bank'} → ${t.toAccount === 'cash' ? 'Cash' : 'Bank'}`
+          : (t.account === 'cash' ? 'Cash' : 'Bank');
+
+        return `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-semibold text-sm text-slate-800">${t.category}</span>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${accText}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5 truncate">${t.date}${t.note ? ' · ' + t.note : ''}</p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="font-bold text-sm ${amountClass}">${sign}${formatINR(t.amount)}</span>
+              <button onclick="deleteTx('${t.id}')" class="text-xs text-slate-400 hover:text-rose-600 px-1.5 py-1 rounded" title="Delete">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    ['searchInput', 'filterAccount', 'filterType'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderList);
+      document.getElementById(id).addEventListener('change', renderList);
+    });
+
+    // Init
+    document.getElementById('txDate').valueAsDate = new Date();
+    loadState();
+    setTxType('expense');
+    render();
+  </script>
+</body>
+</html>
